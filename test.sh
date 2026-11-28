@@ -9,10 +9,9 @@ source venv/bin/activate
 
 # Install maturin:
 pip install maturin
-pip install behave
 
-# Build bindings:
-maturin develop
+# Build bindings and install test dependencies:
+maturin develop -E test
 
-# Run some tests:
-behave tests
+# Run e2e tests against a running Nacos server (default 127.0.0.1:8848):
+pytest tests

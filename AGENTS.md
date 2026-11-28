@@ -25,15 +25,16 @@ pip install target/wheels/nacos_sdk_rust_binding_py-*.whl --force-reinstall
 
 ## Testing
 
-The project uses `behave` for BDD testing:
+The project uses `pytest` for e2e testing against a real Nacos server:
 ```bash
-# Install test dependencies
-pip install behave
-
-# Build and run tests
+# Build and run tests (requires a Nacos server, default 127.0.0.1:8848)
 maturin develop -E test
-behave tests
+pytest tests
 ```
+
+`.github/workflows/e2e.yml` runs the same suite against Nacos 2.5.4 / 3.3.0 and an
+auth-enabled 2.5.4. Connection overrides: `NACOS_SERVER_ADDR`, `NACOS_NAMESPACE`,
+`NACOS_USERNAME`, `NACOS_PASSWORD`.
 
 ## Code Architecture
 

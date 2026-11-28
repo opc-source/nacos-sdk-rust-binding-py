@@ -1,0 +1,199 @@
+name: E2E
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - ci-*
+    tags:
+      - '*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-wheel:
+    name: Build wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - name: Install maturin
+        run: python -m pip install maturin
+      - name: Build wheel
+        run: maturin build --release --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: e2e-wheel
+          path: dist
+
+  e2e:
+    name: E2E (Nacos ${{ matrix.version }})
+    needs: build-wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - v2.5.4
+          - v3.3.0
+    services:
+      nacos:
+        image: nacos/nacos-server:${{ matrix.version }}
+        env:
+          MODE: standalone
+          # Nacos 3.x enables client-API auth by default. The admin/console toggles
+          # are 3.x-only env vars; the 2.5.4 image ignores them.
+          NACOS_AUTH_ENABLE: "false"
+          NACOS_AUTH_ADMIN_ENABLE: "false"
+          NACOS_AUTH_CONSOLE_ENABLE: "false"
+          NACOS_AUTH_TOKEN: VGhpc0lzTXlDdXN0b21TZWNyZXRLZXkwMTIzNDU2Nzg=
+          NACOS_AUTH_IDENTITY_KEY: nacos-test
+          NACOS_AUTH_IDENTITY_VALUE: nacos-test
+        ports:
+          - 8848:8848
+          - 9848:9848
+          - 10848:8080
+        options: >-
+          --health-cmd "curl -f http://localhost:8848/nacos/v1/console/health/readiness || curl -f http://localhost:8080/v3/console/health/readiness"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: actions/download-artifact@v7
+        with:
+          name: e2e-wheel
+          path: dist
+      - name: Install test dependencies and wheel
+        run: python -m pip install dist/*.whl pytest
+      - name: Wait for Nacos
+        run: |
+          if [ "${{ matrix.version }}" = "v3.3.0" ]; then
+            READINESS_URL=http://localhost:10848/v3/console/health/readiness
+          else
+            READINESS_URL=http://localhost:8848/nacos/v1/console/health/readiness
+          fi
+          echo "Waiting for Nacos ${{ matrix.version }} at $READINESS_URL..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:8848/nacos/v1/ns/operator/metrics > /dev/null 2>&1 \
+              && curl -sf "$READINESS_URL" > /dev/null 2>&1; then
+              echo "Nacos is ready"
+              exit 0
+            fi
+            echo "Attempt $i/30: Nacos not ready yet..."
+            sleep 2
+          done
+          echo "Timeout waiting for Nacos"
+          exit 1
+      - name: Run e2e tests
+        run: python -m pytest tests -v
+      - name: Collect Nacos client logs
+        if: failure()
+        run: |
+          mkdir -p nacos-client-logs
+          cp -r "$HOME/logs/nacos" nacos-client-logs/ || true
+      - name: Upload Nacos client logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: nacos-client-logs-${{ matrix.version }}
+          path: nacos-client-logs
+          if-no-files-found: ignore
+
+  e2e-auth:
+    name: E2E auth (Nacos v2.5.4)
+    needs: build-wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      nacos:
+        image: nacos/nacos-server:v2.5.4
+        env:
+          MODE: standalone
+          NACOS_AUTH_ENABLE: "true"
+          NACOS_AUTH_TOKEN: VGhpc0lzTXlDdXN0b21TZWNyZXRLZXkwMTIzNDU2Nzg=
+          NACOS_AUTH_IDENTITY_KEY: nacos-test
+          NACOS_AUTH_IDENTITY_VALUE: nacos-test
+        ports:
+          - 8848:8848
+          - 9848:9848
+        options: >-
+          --health-cmd "curl -f http://localhost:8848/nacos/v1/console/health/readiness"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: actions/download-artifact@v7
+        with:
+          name: e2e-wheel
+          path: dist
+      - name: Install test dependencies and wheel
+        run: python -m pip install dist/*.whl pytest
+      - name: Wait for Nacos
+        run: |
+          echo "Waiting for Nacos v2.5.4 to be ready..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:8848/nacos/v1/console/health/readiness > /dev/null 2>&1; then
+              echo "Nacos is ready"
+              exit 0
+            fi
+            echo "Attempt $i/30: Nacos not ready yet..."
+            sleep 2
+          done
+          echo "Timeout waiting for Nacos"
+          exit 1
+      - name: Initialize admin password and verify auth
+        run: |
+          # Nacos >= 2.4.0 ships no default admin password; the one-shot endpoint
+          # below must be called once before nacos/nacos login works.
+          curl -sf -X POST 'http://localhost:8848/nacos/v1/auth/users/admin' -d 'password=nacos'
+          echo
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            'http://localhost:8848/nacos/v1/cs/configs?dataId=auth-probe&group=E2E')
+          echo "anonymous config request returned HTTP $code"
+          if [ "$code" != "403" ]; then
+            echo "Expected HTTP 403 from an auth-enabled server"
+            exit 1
+          fi
+          login=$(curl -sf -X POST 'http://localhost:8848/nacos/v1/auth/login' \
+            -d 'username=nacos&password=nacos' || true)
+          case "$login" in
+            *accessToken*) echo "login with the initialized admin password succeeded" ;;
+            *) echo "login failed: $login"; exit 1 ;;
+          esac
+      - name: Run auth e2e tests
+        env:
+          NACOS_USERNAME: nacos
+          NACOS_PASSWORD: nacos
+        run: python -m pytest tests/test_auth.py -v
+      - name: Collect Nacos client logs
+        if: failure()
+        run: |
+          mkdir -p nacos-client-logs
+          cp -r "$HOME/logs/nacos" nacos-client-logs/ || true
+      - name: Upload Nacos client logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: nacos-client-logs-auth
+          path: nacos-client-logs
+          if-no-files-found: ignore

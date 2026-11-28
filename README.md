@@ -230,8 +230,13 @@ Run some tests:
 
 ```shell
 maturin develop -E test
-behave tests
+pytest tests
 ```
+
+The tests are e2e tests and require a running Nacos server (`NACOS_SERVER_ADDR`,
+default `127.0.0.1:8848`; optional `NACOS_NAMESPACE`, `NACOS_USERNAME`,
+`NACOS_PASSWORD`). CI runs them against Nacos 2.5.4 / 3.3.0 and an
+auth-enabled Nacos 2.5.4 in `.github/workflows/e2e.yml`.
 
 Build API docs:
 
