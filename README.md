@@ -3,6 +3,11 @@ nacos-sdk-rust binding for Python with PyO3.
 
 Tip: nacos-sdk-python 仓库暂未提供 2.x gRPC 交互模式，为了能升级它，故而通过 ffi 方式调用 nacos-sdk-rust
 
+## Requirements
+
+- Python >= 3.10
+- Nacos Server >= 2.3.0
+
 ## Installation
 
 ```bash
