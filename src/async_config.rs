@@ -86,7 +86,7 @@ impl AsyncNacosConfigClient {
                 .get_config(data_id, group)
                 .await
                 .map_err(|nacos_err| PyRuntimeError::new_err(format!("{:?}", &nacos_err)))?;
-            Ok(transfer_conf_resp(config_resp).content)
+            Ok(transfer_conf_resp(&config_resp).content)
         })
     }
 
@@ -104,7 +104,7 @@ impl AsyncNacosConfigClient {
                 .get_config(data_id, group)
                 .await
                 .map_err(|nacos_err| PyRuntimeError::new_err(format!("{:?}", &nacos_err)))?;
-            Ok(transfer_conf_resp(config_resp))
+            Ok(transfer_conf_resp(&config_resp))
         })
     }
 

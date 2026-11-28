@@ -82,7 +82,7 @@ impl NacosConfigClient {
         let future = self.inner.get_config(data_id, group);
         let config_resp = crate::block_on(future)
             .map_err(|nacos_err| PyRuntimeError::new_err(format!("{:?}", &nacos_err)))?;
-        Ok(transfer_conf_resp(config_resp))
+        Ok(transfer_conf_resp(&config_resp))
     }
 
     /// Publish config.
@@ -174,8 +174,8 @@ pub(crate) struct NacosConfigChangeListener {
 }
 
 impl nacos_sdk::api::config::ConfigChangeListener for NacosConfigChangeListener {
-    fn notify(&self, config_resp: nacos_sdk::api::config::ConfigResponse) {
-        let ffi_conf_resp = transfer_conf_resp(config_resp);
+    fn notify(&self, config_resp: Arc<nacos_sdk::api::config::ConfigResponse>) {
+        let ffi_conf_resp = transfer_conf_resp(&config_resp);
 
         // call PyFunction with args
         let _ = Python::attach(|py| -> PyResult<()> {
@@ -186,7 +186,7 @@ impl nacos_sdk::api::config::ConfigChangeListener for NacosConfigChangeListener 
 }
 
 pub(crate) fn transfer_conf_resp(
-    config_resp: nacos_sdk::api::config::ConfigResponse,
+    config_resp: &nacos_sdk::api::config::ConfigResponse,
 ) -> NacosConfigResponse {
     NacosConfigResponse {
         namespace: config_resp.namespace().to_string(),

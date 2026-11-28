@@ -22,5 +22,5 @@ pyo3 = "0.28"
 pyo3-async-runtimes = { version = "0.28", features = ["tokio-runtime"] }
 tokio = { version = "1", features = ["rt"] }
 
-nacos-sdk = { version = "0.8.0", features = ["default", "auth-by-aliyun", "tracing-log"] }
+nacos-sdk = { version = "0.9.0-alpha", features = ["default", "auth-by-aliyun", "tracing-log"] }
 # nacos-sdk = { git = "https://github.com/nacos-group/nacos-sdk-rust.git", branch = "main", features = ["default", "auth-by-aliyun", "tracing-log"] }
