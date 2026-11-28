@@ -25,7 +25,7 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 docs = ["pdoc"]
-test = ["behave"]
+test = ["pytest"]
 
 [project.urls]
 Documentation = "https://github.com/opc-source/nacos-sdk-rust-binding-py.git"
@@ -34,3 +34,6 @@ Repository = "https://github.com/opc-source/nacos-sdk-rust-binding-py.git"
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
