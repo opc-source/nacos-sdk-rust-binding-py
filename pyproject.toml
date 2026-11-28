@@ -4,10 +4,17 @@ build-backend = "maturin"
 
 [project]
 name = "nacos-sdk-rust-binding-py"
-requires-python = ">=3.7"
+requires-python = ">=3.10"
 keywords = ["nacos", "ffi", "pyo3", "binding", "python"]
 classifiers = [
     "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
 ]
