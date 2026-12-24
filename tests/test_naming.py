@@ -1,10 +1,13 @@
 import asyncio
 import threading
 
+import pytest
+
 import nacos_sdk_rust_binding_py as nacos
 
 from e2e_common import (
     GROUP,
+    NAMESPACE,
     TIMEOUT,
     client_options,
     has_instance,
@@ -83,6 +86,30 @@ def test_sync_batch_register_and_subscribe(naming_client):
                 naming_client.deregister_instance(service_name, GROUP, instance)
             except Exception:
                 pass
+
+
+@pytest.mark.skipif(
+    NAMESPACE not in ("", "public"),
+    reason="namespace alias test only applies to the public namespace",
+)
+def test_naming_public_and_empty_namespace_aliases():
+    public_client = nacos.NacosNamingClient(client_options(namespace="public"))
+    empty_client = nacos.NacosNamingClient(client_options(namespace=""))
+    service_name = unique("py-e2e-svc-public-ns")
+    instance = nacos.NacosServiceInstance("127.0.0.1", 18088)
+    try:
+        public_client.register_instance(service_name, GROUP, instance)
+        wait_until(
+            lambda: has_instance(
+                empty_client.get_all_instances(service_name, GROUP), "127.0.0.1", 18088
+            ),
+            f"instance of {service_name} should be shared by 'public' and '' namespaces",
+        )
+    finally:
+        try:
+            public_client.deregister_instance(service_name, GROUP, instance)
+        except Exception:
+            pass
 
 
 def test_async_register_query_deregister():
