@@ -2,10 +2,13 @@ import asyncio
 import hashlib
 import threading
 
+import pytest
+
 import nacos_sdk_rust_binding_py as nacos
 
 from e2e_common import (
     GROUP,
+    NAMESPACE,
     TIMEOUT,
     client_options,
     config_missing,
@@ -68,6 +71,28 @@ def test_sync_config_listener(config_client):
     finally:
         try:
             config_client.remove_config(data_id, GROUP)
+        except Exception:
+            pass
+
+
+@pytest.mark.skipif(
+    NAMESPACE not in ("", "public"),
+    reason="namespace alias test only applies to the public namespace",
+)
+def test_config_public_and_empty_namespace_aliases():
+    data_id = unique("py-e2e-config-public-ns")
+    content = "public namespace alias"
+    public_client = nacos.NacosConfigClient(client_options(namespace="public"))
+    empty_client = nacos.NacosConfigClient(client_options(namespace=""))
+    try:
+        assert public_client.publish_config(data_id, GROUP, content) is True
+        wait_until(
+            lambda: empty_client.get_config(data_id, GROUP) == content,
+            f"config {data_id} should be shared by 'public' and '' namespaces",
+        )
+    finally:
+        try:
+            public_client.remove_config(data_id, GROUP)
         except Exception:
             pass
 

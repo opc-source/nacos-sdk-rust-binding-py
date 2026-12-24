@@ -19,10 +19,10 @@ TIMEOUT = 15.0
 INTERVAL = 0.25
 
 
-def client_options(username=USERNAME, password=PASSWORD):
+def client_options(username=USERNAME, password=PASSWORD, namespace=NAMESPACE):
     if bool(username) != bool(password):
         raise ValueError("NACOS_USERNAME and NACOS_PASSWORD must be set together")
-    return nacos.ClientOptions(SERVER_ADDR, NAMESPACE, "nacos-binding-e2e", username, password)
+    return nacos.ClientOptions(SERVER_ADDR, namespace, "nacos-binding-e2e", username, password)
 
 
 def unique(prefix):
